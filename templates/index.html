@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Home - SkateAnalyzer{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-content">
+        <h1 class="hero-title">
+            <span class="highlight">AI-Powered</span><br>
+            Figure Skating Analysis
+        </h1>
+        <p class="hero-description">
+            Upload your skating videos and get instant technique analysis with 
+            frame-by-frame corrections powered by deep learning.
+        </p>
+        <div class="hero-buttons">
+            {% if current_user.is_authenticated %}
+                <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-large">
+                    <i class="fas fa-arrow-right"></i> Go to Dashboard
+                </a>
+            {% else %}
+                <a href="{{ url_for('register') }}" class="btn btn-primary btn-large">
+                    <i class="fas fa-user-plus"></i> Get Started
+                </a>
+                <a href="{{ url_for('login') }}" class="btn btn-outline btn-large">
+                    <i class="fas fa-sign-in-alt"></i> Login
+                </a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="hero-image">
+        <div class="hero-stats">
+            <div class="stat-item">
+                <span class="stat-number">5</span>
+                <span class="stat-label">Skating Types</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="features-section">
+    <h2 class="section-title">Why Choose <span class="highlight">SkateAnalyzer</span></h2>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-video"></i></div>
+            <h3>Video Upload</h3>
+            <p>Upload any skating video and get instant analysis with detailed feedback.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-robot"></i></div>
+            <h3>AI-Powered Analysis</h3>
+            <p>Advanced BiLSTM neural network for accurate skating type classification.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-angles-right"></i></div>
+            <h3>Frame-by-Frame Feedback</h3>
+            <p>Get detailed angle analysis and corrections for every frame of your video.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-file-pdf"></i></div>
+            <h3>PDF Reports</h3>
+            <p>Download comprehensive reports with all corrections and analysis data.</p>
+        </div>
+    </div>
+</div>
+
+<div class="tech-section">
+    <h2 class="section-title">Powered By</h2>
+    <div class="tech-stack">
+        <div class="tech-item">
+            <i class="fas fa-code"></i>
+            <span>Flask</span>
+        </div>
+        <div class="tech-item">
+            <i class="fas fa-brain"></i>
+            <span>TensorFlow</span>
+        </div>
+        <div class="tech-item">
+            <i class="fas fa-eye"></i>
+            <span>MediaPipe</span>
+        </div>
+        <div class="tech-item">
+            <i class="fas fa-camera"></i>
+            <span>OpenCV</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

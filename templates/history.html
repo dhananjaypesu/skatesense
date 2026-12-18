@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}History - SkateAnalyzer{% endblock %}
+
+{% block content %}
+<div class="history-container">
+    <div class="page-header">
+        <h1><i class="fas fa-history"></i> Analysis History</h1>
+        <p>View all your uploaded videos and their analysis results</p>
+    </div>
+
+    <div class="history-filters">
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchHistory" placeholder="Search videos..." class="form-control">
+        </div>
+        <div class="filter-group">
+            <select id="filterStatus" class="form-control">
+                <option value="all">All Status</option>
+                <option value="completed">Completed</option>
+                <option value="processing">Processing</option>
+                <option value="pending">Pending</option>
+                <option value="failed">Failed</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="history-table-wrapper">
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th>Video</th>
+                    <th>Uploaded</th>
+                    <th>Type</th>
+                    <th>Confidence</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if videos %}
+                    {% for video in videos %}
+                        <tr>
+                            <td>
+                                <div class="video-name">
+                                    <i class="fas fa-file-video"></i>
+                                    {{ video.original_filename }}
+                                </div>
+                            </td>
+                            <td>{{ video.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                {% if video.predicted_type %}
+                                    <span class="badge badge-primary">{{ video.predicted_type }}</span>
+                                {% else %}
+                                    <span class="badge badge-secondary">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if video.confidence %}
+                                    {{ (video.confidence * 100)|round(1) }}%
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-badge status-{{ video.processing_status }}">
+                                    {% if video.processing_status == 'completed' %}
+                                        <i class="fas fa-check-circle"></i> Completed
+                                    {% elif video.processing_status == 'processing' %}
+                                        <i class="fas fa-spinner fa-spin"></i> Processing
+                                    {% elif video.processing_status == 'pending' %}
+                                        <i class="fas fa-clock"></i> Pending
+                                    {% elif video.processing_status == 'failed' %}
+                                        <i class="fas fa-times-circle"></i> Failed
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    {% if video.processed and video.result_video_path %}
+                                        <a href="{{ url_for('view_video', video_id=video.id) }}" class="btn btn-primary btn-sm" title="View">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="{{ url_for('view_report', video_id=video.id) }}" class="btn btn-outline btn-sm" title="Report">
+                                            <i class="fas fa-file-alt"></i>
+                                        </a>
+                                    {% endif %}
+                                    {% if video.processed %}
+                                        <a href="{{ url_for('download_report', video_id=video.id) }}" class="btn btn-success btn-sm" title="Download PDF">
+                                            <i class="fas fa-file-pdf"></i>
+                                        </a>
+                                    {% endif %}
+                                    <form method="POST" action="{{ url_for('delete_video', video_id=video.id) }}" style="display:inline;">
+                                        <button type="submit" class="btn btn-danger btn-sm" title="Delete" onclick="return confirm('Delete this video?')">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="empty-state">
+                            <i class="fas fa-video-slash"></i>
+                            <p>No videos found. <a href="{{ url_for('dashboard') }}">Upload your first video</a></p>
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchHistory');
+    const filterStatus = document.getElementById('filterStatus');
+    const rows = document.querySelectorAll('.history-table tbody tr');
+    
+    function filterTable() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const statusFilter = filterStatus.value;
+        
+        rows.forEach(row => {
+            const name = row.querySelector('.video-name')?.textContent?.toLowerCase() || '';
+            const status = row.querySelector('.status-badge')?.textContent?.toLowerCase()?.trim() || '';
+            
+            let show = true;
+            
+            if (searchTerm && !name.includes(searchTerm)) {
+                show = false;
+            }
+            
+            if (statusFilter !== 'all') {
+                if (!status.includes(statusFilter)) {
+                    show = false;
+                }
+            }
+            
+            row.style.display = show ? '' : 'none';
+        });
+    }
+    
+    searchInput.addEventListener('input', filterTable);
+    filterStatus.addEventListener('change', filterTable);
+});
+</script>
+{% endblock %}

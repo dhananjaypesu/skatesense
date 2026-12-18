@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+
+{% block title %}Report - SkateAnalyzer{% endblock %}
+
+{% block content %}
+<div class="report-container">
+    <div class="report-header">
+        <div>
+            <h1><i class="fas fa-file-alt"></i> Analysis Report</h1>
+            <p class="report-subtitle">{{ video.original_filename }}</p>
+            <div class="report-meta">
+                <span><i class="fas fa-skating"></i> {{ video.predicted_type }}</span>
+                <span><i class="fas fa-percentage"></i> {{ (video.confidence * 100)|round(1) }}% confidence</span>
+                <span><i class="fas fa-exclamation-triangle"></i> {{ report.total_issues }} issues found</span>
+                <span><i class="fas fa-film"></i> {{ corrections|length }} frames analyzed</span>
+            </div>
+        </div>
+        <div class="report-actions">
+            <a href="{{ url_for('view_video', video_id=video.id) }}" class="btn btn-outline">
+                <i class="fas fa-eye"></i> View Video
+            </a>
+            <a href="{{ url_for('download_report', video_id=video.id) }}" class="btn btn-primary">
+                <i class="fas fa-file-pdf"></i> Download PDF
+            </a>
+        </div>
+    </div>
+
+    <div class="report-grid">
+        <!-- Summary Card -->
+        <div class="report-card summary-card">
+            <h3><i class="fas fa-chart-pie"></i> Summary</h3>
+            <div class="summary-stats">
+                <div class="stat-item">
+                    <span class="stat-value">{{ video.predicted_type or 'N/A' }}</span>
+                    <span class="stat-label">Skating Type</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">{{ (video.confidence * 100)|round(1) if video.confidence else 'N/A' }}%</span>
+                    <span class="stat-label">Confidence</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">{{ report.total_issues }}</span>
+                    <span class="stat-label">Total Issues</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">{{ video.frame_count or 'N/A' }}</span>
+                    <span class="stat-label">Frames Analyzed</span>
+                </div>
+            </div>
+            <div class="overall-status status-{{ report.overall_status }}">
+                <i class="fas {% if report.overall_status == 'good' %}fa-check-circle{% else %}fa-exclamation-circle{% endif %}"></i>
+                Overall Status: {{ report.overall_status.upper() }}
+            </div>
+        </div>
+
+        <!-- Issue Frames -->
+        <div class="report-card issues-card">
+            <h3><i class="fas fa-exclamation-triangle"></i> Issue Frames</h3>
+            {% if issue_frames %}
+                <div class="issue-frames">
+                    {% for frame in issue_frames %}
+                        <span class="issue-frame">{{ frame }}</span>
+                    {% endfor %}
+                </div>
+                <p class="issue-count">{{ issue_frames|length }} frames with issues identified</p>
+            {% else %}
+                <div class="no-issues">
+                    <i class="fas fa-check-circle" style="color: #00b894; font-size: 3rem;"></i>
+                    <p>No issues detected! Good form detected throughout the video.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Detailed Corrections - ALL FRAMES -->
+    <div class="report-card corrections-card">
+        <div class="corrections-header">
+            <h3><i class="fas fa-edit"></i> Frame-by-Frame Corrections</h3>
+            <div class="corrections-controls">
+                <span class="frame-count">{{ corrections|length }} frames</span>
+                <div class="filter-buttons">
+                    <button class="btn btn-sm btn-outline active" data-filter="all">All</button>
+                    <button class="btn btn-sm btn-outline" data-filter="issues">Issues Only</button>
+                    <button class="btn btn-sm btn-outline" data-filter="good">Good Only</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="corrections-table-wrapper">
+            <table class="corrections-table" id="correctionsTable">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">Frame</th>
+                        <th style="width: 100px;">Status</th>
+                        <th style="width: 200px;">Angle Analysis</th>
+                        <th>Corrections</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for correction in corrections %}
+                        <tr class="{% if not correction.overall_good %}has-issue{% endif %}" 
+                            data-status="{% if correction.overall_good %}good{% else %}issue{% endif %}">
+                            <td class="frame-number">{{ correction.frame }}</td>
+                            <td>
+                                {% if correction.overall_good %}
+                                    <span class="status-badge status-good"><i class="fas fa-check-circle"></i> Good</span>
+                                {% else %}
+                                    <span class="status-badge status-issue"><i class="fas fa-exclamation-circle"></i> Issue</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="angle-details">
+                                    {% for name, value in correction.angles.items() %}
+                                        <span class="angle-badge {% if not correction.angle_status.get(name, True) %}angle-bad{% endif %}">
+                                            {{ name.replace('_', ' ')|title }}: {{ value|round(0) }}°
+                                            {% if correction.angle_status.get(name, True) %}
+                                                ✓
+                                            {% else %}
+                                                ✗
+                                            {% endif %}
+                                        </span>
+                                    {% endfor %}
+                                </div>
+                            </td>
+                            <td>
+                                {% if correction.issues %}
+                                    <ul class="corrections-list">
+                                        {% for issue in correction.issues %}
+                                            <li>{{ issue }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <span class="no-correction">✓ No corrections needed</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.report-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 30px 20px 60px;
+}
+
+.report-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.report-header h1 {
+    font-size: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.report-header h1 i {
+    color: var(--accent-orange);
+}
+
+.report-subtitle {
+    color: var(--text-muted);
+    font-size: 1rem;
+    margin: 4px 0 8px;
+}
+
+.report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.report-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.report-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.report-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 32px;
+}
+
+.report-card {
+    background: var(--card-bg);
+    padding: 24px 28px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+}
+
+.report-card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.report-card h3 i {
+    color: var(--accent-orange);
+}
+
+.summary-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.summary-stats .stat-item {
+    text-align: center;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+}
+
+.summary-stats .stat-value {
+    display: block;
+    font-size: 1.6rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent-orange), var(--accent-green));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.summary-stats .stat-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.overall-status {
+    margin-top: 12px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.overall-status.status-good {
+    background: rgba(0, 184, 148, 0.15);
+    color: var(--accent-green);
+}
+
+.overall-status.status-needs_improvement {
+    background: rgba(243, 156, 18, 0.15);
+    color: var(--accent-orange);
+}
+
+.issue-frames {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.issue-frame {
+    background: rgba(231, 76, 60, 0.15);
+    color: #e74c3c;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.issue-count {
+    margin-top: 10px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.no-issues {
+    text-align: center;
+    padding: 16px 0;
+}
+
+.no-issues i {
+    font-size: 2.5rem;
+    margin-bottom: 8px;
+}
+
+/* Corrections Table */
+.corrections-card {
+    padding: 20px 24px;
+}
+
+.corrections-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.corrections-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.frame-count {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.filter-buttons {
+    display: flex;
+    gap: 4px;
+}
+
+.filter-buttons .btn {
+    font-size: 0.7rem;
+    padding: 4px 12px;
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.filter-buttons .btn.active {
+    background: var(--accent-orange);
+    color: var(--primary-dark);
+    border-color: var(--accent-orange);
+}
+
+.filter-buttons .btn:hover:not(.active) {
+    border-color: var(--accent-orange);
+    color: var(--text-light);
+}
+
+.corrections-table-wrapper {
+    overflow-x: auto;
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.corrections-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.corrections-table th,
+.corrections-table td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.corrections-table th {
+    background: rgba(243, 156, 18, 0.1);
+    font-weight: 600;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.corrections-table tbody tr.has-issue {
+    background: rgba(231, 76, 60, 0.05);
+}
+
+.corrections-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.frame-number {
+    font-weight: 600;
+    color: var(--accent-orange);
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.status-badge.status-good {
+    background: rgba(0, 184, 148, 0.15);
+    color: var(--accent-green);
+}
+
+.status-badge.status-issue {
+    background: rgba(231, 76, 60, 0.15);
+    color: #e74c3c;
+}
+
+.angle-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.angle-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.angle-badge.angle-bad {
+    background: rgba(231, 76, 60, 0.15);
+    color: #e74c3c;
+}
+
+.corrections-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.corrections-list li {
+    font-size: 0.8rem;
+    color: #e74c3c;
+    padding: 2px 0;
+}
+
+.no-correction {
+    color: var(--accent-green);
+    font-size: 0.8rem;
+}
+
+@media (max-width: 768px) {
+    .report-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .report-header {
+        flex-direction: column;
+    }
+    
+    .report-actions {
+        width: 100%;
+    }
+    
+    .report-actions .btn {
+        flex: 1;
+        justify-content: center;
+    }
+    
+    .corrections-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .corrections-controls {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    
+    .filter-buttons {
+        flex: 1;
+    }
+    
+    .filter-buttons .btn {
+        flex: 1;
+        text-align: center;
+    }
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Filter functionality
+    const filterButtons = document.querySelectorAll('.filter-buttons .btn');
+    const rows = document.querySelectorAll('#correctionsTable tbody tr');
+    
+    filterButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            // Update active button
+            filterButtons.forEach(btn => btn.classList.remove('active'));
+            this.classList.add('active');
+            
+            const filter = this.dataset.filter;
+            
+            rows.forEach(row => {
+                if (filter === 'all') {
+                    row.style.display = '';
+                } else if (filter === 'issues') {
+                    row.style.display = row.classList.contains('has-issue') ? '' : 'none';
+                } else if (filter === 'good') {
+                    row.style.display = row.classList.contains('has-issue') ? 'none' : '';
+                }
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

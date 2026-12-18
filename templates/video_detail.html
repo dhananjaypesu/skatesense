@@ -1,0 +1,530 @@
+{% extends "base.html" %}
+
+{% block title %}Video Detail - SkateAnalyzer{% endblock %}
+
+{% block content %}
+<div class="video-detail-container">
+    <div class="page-header">
+        <div>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-sm">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+            <h1>{{ video.original_filename }}</h1>
+            <div class="video-detail-meta">
+                <span><i class="far fa-calendar-alt"></i> {{ video.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                {% if video.predicted_type %}
+                    <span class="badge badge-primary">{{ video.predicted_type }}</span>
+                {% endif %}
+                {% if video.confidence %}
+                    <span><i class="fas fa-percentage"></i> {{ (video.confidence * 100)|round(1) }}%</span>
+                {% endif %}
+                <span>
+                    <i class="fas fa-info-circle"></i>
+                    Status: <span class="status-{{ video.processing_status }}">{{ video.processing_status.upper() }}</span>
+                </span>
+            </div>
+        </div>
+        <div class="video-detail-actions">
+            {% if video.processed %}
+                <a href="{{ url_for('view_report', video_id=video.id) }}" class="btn btn-primary">
+                    <i class="fas fa-file-alt"></i> Report
+                </a>
+                <a href="{{ url_for('download_report', video_id=video.id) }}" class="btn btn-success">
+                    <i class="fas fa-file-pdf"></i> PDF
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="video-player-container">
+        {% if video.processing_status == 'processing' %}
+            <div class="video-placeholder processing">
+                <div class="processing-spinner">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </div>
+                <h3>Processing Video</h3>
+                <p>Your video is being analyzed. Watch the OpenCV window for live analysis!</p>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                    <span class="progress-text" id="progressText">0%</span>
+                </div>
+                <p class="processing-status-text" id="statusText">Initializing analysis...</p>
+                <div class="processing-tips">
+                    <small><i class="fas fa-info-circle"></i> A separate OpenCV window will open showing live analysis</small>
+                </div>
+            </div>
+        {% elif video.processing_status == 'completed' %}
+            <div class="video-placeholder completed">
+                <i class="fas fa-check-circle" style="color: var(--accent-green); font-size: 4rem;"></i>
+                <h3 style="color: var(--accent-green);">Analysis Complete!</h3>
+                <p>Your video has been successfully analyzed.</p>
+                <div class="completed-info">
+                    <div class="info-row">
+                        <span class="info-label">Skating Type:</span>
+                        <span class="info-value">{{ video.predicted_type }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Confidence:</span>
+                        <span class="info-value">{{ (video.confidence * 100)|round(1) }}%</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Status:</span>
+                        <span class="info-value" style="color: var(--accent-green);">✅ Completed</span>
+                    </div>
+                </div>
+                <div class="completed-actions">
+                    <a href="{{ url_for('view_report', video_id=video.id) }}" class="btn btn-primary">
+                        <i class="fas fa-file-alt"></i> View Report
+                    </a>
+                    <a href="{{ url_for('download_report', video_id=video.id) }}" class="btn btn-success">
+                        <i class="fas fa-file-pdf"></i> Download PDF
+                    </a>
+                </div>
+                <p class="video-location">
+                    <i class="fas fa-folder"></i> Video saved in: <code>static/uploads/{{ video.result_video_path }}</code>
+                </p>
+            </div>
+        {% elif video.processing_status == 'failed' %}
+            <div class="video-placeholder error">
+                <i class="fas fa-exclamation-circle" style="color: #e74c3c; font-size: 4rem;"></i>
+                <h3 style="color: #e74c3c;">Processing Failed</h3>
+                <p>There was an error processing your video. Please try again.</p>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Try Again</a>
+            </div>
+        {% else %}
+            <div class="video-placeholder pending">
+                <i class="fas fa-clock" style="font-size: 4rem; opacity: 0.5;"></i>
+                <h3>Pending Processing</h3>
+                <p>Your video is in the queue. Please wait for processing to complete.</p>
+                <div class="refresh-info">
+                    <i class="fas fa-sync-alt fa-spin"></i>
+                    <span>Page will auto-refresh when complete</span>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Show summary if completed -->
+    {% if video.processed and video.predicted_type %}
+    <div class="video-analysis-summary">
+        <div class="summary-grid">
+            <div class="summary-card">
+                <div class="summary-icon" style="color: var(--accent-orange);">
+                    <i class="fas fa-skating"></i>
+                </div>
+                <div class="summary-content">
+                    <span class="summary-label">Detected Type</span>
+                    <span class="summary-value">{{ video.predicted_type }}</span>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon" style="color: var(--accent-green);">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="summary-content">
+                    <span class="summary-label">Confidence</span>
+                    <span class="summary-value">{{ (video.confidence * 100)|round(1) }}%</span>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon" style="color: #3498db;">
+                    <i class="fas fa-film"></i>
+                </div>
+                <div class="summary-content">
+                    <span class="summary-label">Total Frames</span>
+                    <span class="summary-value">{{ video.frame_count or 'N/A' }}</span>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon" style="color: #f39c12;">
+                    <i class="fas fa-calendar-check"></i>
+                </div>
+                <div class="summary-content">
+                    <span class="summary-label">Processed</span>
+                    <span class="summary-value">{{ video.processed_at.strftime('%Y-%m-%d %H:%M') if video.processed_at else 'N/A' }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="video-actions-bottom">
+        <div class="action-group">
+            <a href="{{ url_for('history') }}" class="btn btn-outline">
+                <i class="fas fa-history"></i> History
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline">
+                <i class="fas fa-upload"></i> Upload New
+            </a>
+        </div>
+        {% if video.processed %}
+        <div class="action-group">
+            <form method="POST" action="{{ url_for('delete_video', video_id=video.id) }}" style="display:inline;">
+                <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this video?')">
+                    <i class="fas fa-trash"></i> Delete Video
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.video-detail-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 30px 20px 60px;
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.page-header h1 {
+    font-size: 1.3rem;
+    margin: 8px 0 4px;
+    word-break: break-word;
+}
+
+.video-detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.video-detail-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.status-pending { color: var(--text-muted); }
+.status-processing { color: var(--accent-orange); }
+.status-completed { color: var(--accent-green); }
+.status-failed { color: #e74c3c; }
+
+.badge {
+    display: inline-block;
+    padding: 2px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge-primary {
+    background: rgba(243, 156, 18, 0.2);
+    color: var(--accent-orange);
+}
+
+.video-detail-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.video-player-container {
+    background: var(--primary-dark);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin: 16px 0 24px;
+    border: 1px solid var(--border-color);
+    min-height: 350px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.video-placeholder {
+    padding: 40px 30px;
+    text-align: center;
+    width: 100%;
+}
+
+.video-placeholder h3 {
+    margin: 16px 0 8px;
+    font-size: 1.3rem;
+}
+
+.video-placeholder p {
+    color: var(--text-muted);
+    margin-bottom: 16px;
+}
+
+.video-placeholder.processing .processing-spinner {
+    font-size: 3rem;
+    color: var(--accent-orange);
+    margin-bottom: 16px;
+}
+
+.progress-container {
+    max-width: 400px;
+    margin: 16px auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-orange), var(--accent-green));
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    width: 0%;
+}
+
+.progress-text {
+    font-weight: 600;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    min-width: 40px;
+}
+
+.processing-status-text {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+}
+
+.processing-tips {
+    margin-top: 12px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.refresh-info {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-top: 12px;
+}
+
+.video-placeholder.completed .completed-info {
+    margin: 16px 0;
+    text-align: left;
+    max-width: 400px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.video-placeholder.completed .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.video-placeholder.completed .info-label {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.video-placeholder.completed .info-value {
+    color: var(--text-light);
+    font-weight: 600;
+}
+
+.completed-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin: 16px 0;
+    flex-wrap: wrap;
+}
+
+.video-location {
+    margin-top: 12px;
+    padding: 8px 16px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.video-location code {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: var(--accent-orange);
+}
+
+.video-analysis-summary {
+    margin: 24px 0;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+}
+
+.summary-card {
+    background: var(--card-bg);
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.summary-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    text-align: center;
+}
+
+.summary-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.summary-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+}
+
+.summary-value {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.video-actions-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+}
+
+.action-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .page-header {
+        flex-direction: column;
+    }
+    
+    .video-detail-actions {
+        width: 100%;
+    }
+    
+    .video-detail-actions .btn {
+        flex: 1;
+        justify-content: center;
+    }
+    
+    .summary-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    
+    .video-actions-bottom {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .action-group {
+        justify-content: center;
+    }
+    
+    .video-player-container {
+        min-height: 250px;
+    }
+    
+    .completed-actions {
+        flex-direction: column;
+        align-items: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .summary-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if video is processing
+    const isProcessing = document.querySelector('.processing');
+    if (isProcessing) {
+        const videoId = {{ video.id }};
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const statusText = document.getElementById('statusText');
+        let checkCount = 0;
+        const maxChecks = 120;
+        
+        function checkStatus() {
+            checkCount++;
+            fetch(`/api/video/${videoId}/status`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.processed) {
+                        window.location.reload();
+                        return;
+                    }
+                    
+                    if (data.status && data.status.startsWith('processing_')) {
+                        const progress = parseInt(data.status.split('_')[1]);
+                        if (!isNaN(progress) && progressFill) {
+                            progressFill.style.width = progress + '%';
+                            progressText.textContent = progress + '%';
+                            
+                            if (statusText) {
+                                if (progress < 30) statusText.textContent = '📹 Extracting poses from video...';
+                                else if (progress < 50) statusText.textContent = '🧠 AI analysis in progress...';
+                                else if (progress < 70) statusText.textContent = '📊 Generating frame analysis...';
+                                else if (progress < 90) statusText.textContent = '🎬 Rendering annotated video...';
+                                else statusText.textContent = '✅ Finalizing...';
+                            }
+                        }
+                    }
+                    
+                    if (checkCount < maxChecks) {
+                        setTimeout(checkStatus, 2000);
+                    }
+                })
+                .catch(() => {
+                    if (checkCount < maxChecks) {
+                        setTimeout(checkStatus, 5000);
+                    }
+                });
+        }
+        setTimeout(checkStatus, 2000);
+    }
+});
+</script>
+{% endblock %}

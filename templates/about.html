@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}About - SkateAnalyzer{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-content">
+        <h1 class="hero-title">About <span class="highlight">SkateSense</span></h1>
+        <p class="hero-description">
+            SkateSense recognises five figure-skating jumps (Axel, Flip, Lutz, Salchow and Toe Loop)
+            from an ordinary video. MediaPipe extracts 33 body landmarks from every frame, a
+            bidirectional LSTM classifies the 30-frame sequence, and joint angles at the knees,
+            hips, elbows and shoulders are checked frame by frame to produce technique feedback
+            and an annotated video.
+        </p>
+    </div>
+</div>
+{% endblock %}
